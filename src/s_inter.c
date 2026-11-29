@@ -1912,6 +1912,32 @@ void s_inter_freepdinstance(void)
 #if PDTHREADS
 #ifdef PDINSTANCE
 static pthread_rwlock_t sys_rwlock = PTHREAD_RWLOCK_INITIALIZER;
+
+/* sys_lock() and the global lock both nest, but the rwlock isn't recursive: a
+thread that asks for it while holding it waits for itself, and a second read lock
+waits behind any thread that is waiting to write. So each thread holds sys_rwlock
+at most once: for writing while it holds the global lock, otherwise for reading
+while it holds sys_lock(). These count what each thread holds, in any order. */
+static PERTHREAD int sys_rwlock_reads;  /* sys_lock() depth */
+static PERTHREAD int sys_rwlock_writes; /* global lock depth */
+
+static void sys_rwlock_acquirewrite(void)
+{
+    if (sys_rwlock_writes++)
+        return;
+    if (sys_rwlock_reads)
+        pthread_rwlock_unlock(&sys_rwlock);
+    pthread_rwlock_wrlock(&sys_rwlock);
+}
+
+static void sys_rwlock_releasewrite(void)
+{
+    if (sys_rwlock_writes <= 0 || --sys_rwlock_writes)
+        return;
+    pthread_rwlock_unlock(&sys_rwlock);
+    if (sys_rwlock_reads)
+        pthread_rwlock_rdlock(&sys_rwlock);
+}
 #else /* PDINSTANCE */
 static pthread_mutex_t sys_mutex = PTHREAD_MUTEX_INITIALIZER;
 #endif /* PDINSTANCE */
@@ -1949,14 +1975,14 @@ void pd_globallock(void)
     }
     
 #ifdef PDINSTANCE
-    pthread_rwlock_wrlock(&sys_rwlock);
+    sys_rwlock_acquirewrite();
 #endif /* PDINSTANCE */
 }
 
 void pd_globalunlock(void)
 {
 #ifdef PDINSTANCE
-    pthread_rwlock_unlock(&sys_rwlock);
+    sys_rwlock_releasewrite();
 #endif /* PDINSTANCE */
     
     if(INTER && INTER->lock) {
@@ -1967,16 +1993,14 @@ void pd_globalunlock(void)
 void pd_globallock_upgrade(void)
 {
 #ifdef PDINSTANCE
-    pthread_rwlock_unlock(&sys_rwlock);
-    pthread_rwlock_wrlock(&sys_rwlock);
+    sys_rwlock_acquirewrite();
 #endif /* PDINSTANCE */
 }
 
 void pd_globallock_downgrade(void)
 {
 #ifdef PDINSTANCE
-    pthread_rwlock_unlock(&sys_rwlock);
-    pthread_rwlock_rdlock(&sys_rwlock);
+    sys_rwlock_releasewrite();
 #endif /* PDINSTANCE */
 }
 
@@ -1989,7 +2013,8 @@ void sys_lock(void)
         INTER->lock_fn(INTER->lock);
     }
 #ifdef PDINSTANCE
-    pthread_rwlock_rdlock(&sys_rwlock);
+    if (!sys_rwlock_reads++ && !sys_rwlock_writes)
+        pthread_rwlock_rdlock(&sys_rwlock);
 #endif
     
 }
@@ -1997,7 +2022,9 @@ void sys_lock(void)
 void sys_unlock(void)
 {
 #ifdef PDINSTANCE
-    pthread_rwlock_unlock(&sys_rwlock);
+        /* ignore an unlock without a lock, so it can't release another one */
+    if (sys_rwlock_reads > 0 && !--sys_rwlock_reads && !sys_rwlock_writes)
+        pthread_rwlock_unlock(&sys_rwlock);
 #endif
     if(INTER && INTER->lock) {
         INTER->unlock_fn(INTER->lock);
