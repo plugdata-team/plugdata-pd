@@ -4627,6 +4627,8 @@ static void canvas_reselect(t_canvas *x)
         gobj_activate(x->gl_editor->e_selection->sel_what, x, 1);
 }
 
+#include "g_cyclone_compat.h"
+
 void canvas_connect_expandargs(t_canvas *x, t_floatarg fwhoout, t_floatarg foutno, t_floatarg fwhoin, t_floatarg finno, t_symbol* path_data)
 {
     t_atom connectatom[5];
@@ -4695,6 +4697,12 @@ void canvas_connect(t_canvas *x, t_symbol *s, int argc, t_atom *argv)
     if (pd_class(&sink->g_pd) == text_class && objsink->te_type == T_OBJECT)
         while (inno >= obj_ninlets(objsink))
             inlet_new(objsink, &objsink->ob_pd, 0, 0);
+
+    if (cyclone_compat_hasdeadargument(objsrc, outno, objsink, inno))
+    {
+        objsink = cyclone_compat_dropargument(x, objsink);
+        sink = &objsink->ob_g;
+    }
 
     if (!(oc = obj_connect(objsrc, outno, objsink, inno))) goto bad;
     if (glist_isvisible(x) && x->gl_havewindow)
