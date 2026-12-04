@@ -265,9 +265,9 @@ static void iemgui_init_sym2dollararg(t_iemgui *iemgui, t_symbol **symp,
         t_atom *a = binbuf_getvec(b) + indx;
         char astring[80];
         const char *buf = astring;
-        if(A_SYMBOL == a->a_type)
+        if(A_SYMBOL == a->a_type || A_DOLLSYM == a->a_type)
         {
-            buf = atom_getsymbol(a)->s_name;
+            buf = a->a_w.w_symbol->s_name;
         } else {
             atom_string(a, astring, sizeof(astring));
         }
