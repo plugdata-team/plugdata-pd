@@ -65,6 +65,7 @@ int canvas_setdeleting(t_canvas *x, int flag)
 }
 
 void glist_deleteforscalar(t_glist *gl, t_scalar *sc);
+void glist_deletertextfor(t_glist *gl, t_text *who);
 
     /* delete an object from a glist and free it */
 void glist_delete(t_glist *x, t_gobj *y)
@@ -158,8 +159,9 @@ void glist_delete(t_glist *x, t_gobj *y)
         glist_deleteforscalar(x, (t_scalar *)y);
     }
     pd_free(&y->g_pd);
+        /* pd_free() may have freed or moved the rtext: look it up again */
     if (rtext)
-        rtext_free(rtext);
+        glist_deletertextfor(x, ob);
     if (chkdsp) canvas_update_dsp();
     if (drawcommand)
         canvas_redrawdataforthis(x, 1);
