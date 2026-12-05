@@ -198,6 +198,25 @@ void glist_deletertextfor(t_glist *gl, t_text *who)
     }
 }
 
+    /* free the rtexts a windowless graph keeps in the editor it's drawn in */
+void glist_deletertextsforgraph(t_glist *gl)
+{
+    t_glist *canvas = glist_getcanvas(gl);
+    t_rtext *x, *next;
+    t_gobj *y;
+    if (canvas == gl || !canvas->gl_editor)
+        return;
+    for (x = canvas->gl_editor->e_rtext; x; x = next)
+    {
+        next = x->x_next;
+        if (x->x_glist == gl)
+            rtext_free(x);
+    }
+    for (y = gl->gl_list; y; y = y->g_next)
+        if (pd_class(&y->g_pd) == canvas_class)
+            glist_deletertextsforgraph((t_glist *)y);
+}
+
 void rtext_setcolor(t_rtext *x, unsigned int color)
 {
     x->x_color = color;

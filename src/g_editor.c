@@ -1915,6 +1915,7 @@ void canvas_vis(t_canvas *x, t_floatarg f)
     int flag = (f != 0);
     if (flag)
     {
+        glist_deletertextsforgraph(x);
             /* If a subpatch has GOP/gl_isgraph set, then it will have
              * a gl_editor already, if its not, it will not have a gl_editor.
              * canvas_create_editor(x) checks if a gl_editor already exists,

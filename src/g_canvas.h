@@ -508,6 +508,7 @@ EXTERN void rtext_retextforscalar(t_rtext *x, char *buf, int len,
 t_rtext *rtext_findhit(t_glist *gl, int xpix, int ypix,
     t_text **text, t_scalar **scalar, t_word **words, t_gobj **drawtext);
 void glist_clearrtexts(t_glist *x);
+void glist_deletertextsforgraph(t_glist *gl);
 
 /* -------------------- functions on canvases ------------------------ */
 EXTERN_VAR t_class *canvas_class;
