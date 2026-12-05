@@ -749,7 +749,7 @@ static void ptrobj_append(t_ptrobj *x, t_symbol *s, int argc, t_atom *argv)
     sc = scalar_new(glist,  templatesym);
     if (!sc)
     {
-        pd_error(x, "%s: couldn't create scalar", templatesym);
+        pd_error(x, "%s: couldn't create scalar", templatesym->s_name);
         return;
     }
     oldsc = x->x_gpp->gp_un.gp_scalar;
