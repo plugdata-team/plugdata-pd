@@ -476,7 +476,7 @@ static void bonk_donew(t_bonk *x, int npoints, int period, int nsig,
         break;
     }
     if (!x->x_filterbank)
-        x->x_filterbank = bonk_newfilterbank(npoints, nfilters, 
+        x->x_filterbank = bonk_newfilterbank(npoints, x->x_nfilters,
             halftones, overlap, firstbin, minbandwidth),
                 x->x_filterbank->b_refcount++;
 }
