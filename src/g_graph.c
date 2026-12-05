@@ -203,6 +203,8 @@ void glist_grab(t_glist *x, t_gobj *y, t_glistmotionfn motionfn,
     t_glistkeyfn keyfn, int xpos, int ypos)
 {
     t_glist *x2 = glist_getcanvas(x);
+    if (!x2->gl_editor)
+        return;
     if (motionfn)
         x2->gl_editor->e_onmotion = MA_PASSOUT;
     else x2->gl_editor->e_onmotion = 0;
