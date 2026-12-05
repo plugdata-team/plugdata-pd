@@ -1285,7 +1285,7 @@ static t_int *sigmund_perform(t_int *w)
     t_sample *in = (t_sample *)(w[2]);
     int n = (int)(w[3]);
 
-    if (x->x_hop % n)
+    if (x->x_hop % n || x->x_npts % n)
         return (w+4);
     if (x->x_countdown > 0)
         x->x_countdown -= n;
