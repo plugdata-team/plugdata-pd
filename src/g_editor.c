@@ -1900,6 +1900,10 @@ void canvas_vis(t_canvas *x, t_floatarg f)
     int flag = (f != 0);
     if (flag)
     {
+        int ongop = (glist_getcanvas(x) != x && glist_isvisible(x->gl_owner));
+        if (ongop)
+            gobj_vis(&x->gl_gobj, x->gl_owner, 0);
+        glist_deletertextsforgraph(x);
             /* If a subpatch has GOP/gl_isgraph set, then it will have
              * a gl_editor already, if its not, it will not have a gl_editor.
              * canvas_create_editor(x) checks if a gl_editor already exists,
@@ -1970,6 +1974,8 @@ void canvas_vis(t_canvas *x, t_floatarg f)
             pdgui_vmess("pdtk_undomenu", "^ ss", x, udo?(udo->name):"no",
                 (udo && udo->next)?(udo->next->name):"no");
         }
+        if (ongop)
+            gobj_vis(&x->gl_gobj, x->gl_owner, 1);
     }
     else    /* make invisible */
     {
