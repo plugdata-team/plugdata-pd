@@ -936,7 +936,8 @@ static void sigmund_preinit(t_sigmund *x)
     x->x_ntrack = 0;
     x->x_dopitch = x->x_donote = x->x_dotracks = 0;
     x->x_inbuf = 0;
-    x->x_pitchbuf = (t_pitchpt *)getbytes(PITCHSTEPS(x->x_npts));
+    x->x_pitchbuf = (t_pitchpt *)getbytes(
+        PITCHSTEPS(NPOINTS_MAX) * sizeof(t_pitchpt));
 #ifdef MSP
     x->x_inbuf2 = 0;
 #endif
@@ -980,9 +981,6 @@ static void sigmund_npts(t_sigmund *x, t_floatarg f)
         }
     }
     else x->x_inbuf = 0;
-    x->x_pitchbuf = (t_pitchpt *)resizebytes(x->x_pitchbuf,
-        PITCHSTEPS(nwas) * sizeof(t_pitchpt),
-            PITCHSTEPS(npts) * sizeof(t_pitchpt));
     x->x_npts = npts;
 }
 
@@ -1232,7 +1230,7 @@ static void sigmund_free(t_sigmund *x)
         freebytes(x->x_inbuf2, x->x_npts * sizeof(*x->x_inbuf2));
 #endif
     }
-    freebytes(x->x_pitchbuf, PITCHSTEPS(x->x_npts) * sizeof(*x->x_inbuf));
+    freebytes(x->x_pitchbuf, PITCHSTEPS(NPOINTS_MAX) * sizeof(t_pitchpt));
     if (x->x_trackv)
         freebytes(x->x_trackv, x->x_ntrack * sizeof(*x->x_trackv));
     freebytes(x->x_varoutv, x->x_nvarout * sizeof(t_varout));
@@ -1536,7 +1534,7 @@ static void sigmund_list(t_sigmund *x, t_symbol *s, int argc, t_atom *argv)
 "sigmund~: array-name, npts, array-onset, samplerate, [optional debug flag]");
         return;
     }
-    if (npts < 64 || npts != (1 << ilog2(npts))) 
+    if (npts < 64 || npts > NPOINTS_MAX || npts != (1 << ilog2(npts)))
     {
         pd_error(0, "sigmund~: bad npoints");
         return;
