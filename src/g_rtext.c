@@ -184,6 +184,20 @@ void rtext_free(t_rtext *x)
     freebytes(x, sizeof(*x));
 }
 
+    /* free the rtext of "who", which may have been freed already */
+void glist_deletertextfor(t_glist *gl, t_text *who)
+{
+    t_glist *canvas = glist_getcanvas(gl);
+    t_rtext *x;
+    if (canvas->gl_editor)
+        for (x = canvas->gl_editor->e_rtext; x; x = x->x_next)
+            if (x->x_text == who)
+    {
+        rtext_free(x);
+        return;
+    }
+}
+
 void rtext_setcolor(t_rtext *x, unsigned int color)
 {
     x->x_color = color;
