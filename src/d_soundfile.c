@@ -1903,6 +1903,13 @@ static void *readsf_child_main(void *zz)
                 /* check if another request has been made; if so, field it */
             if (x->x_requestcode != REQUEST_BUSY)
                 goto lost;
+                /* readsf_perform() needs two MAXVECSIZE-frame chunks to fit */
+            if (sf.sf_nchannels < 1 || sf.sf_nchannels >
+                x->x_bufsize / (2 * MAXVECSIZE * sf.sf_bytespersample))
+            {
+                x->x_fileerror = SOUNDFILE_ERRSAMPLEFMT;
+                goto lost;
+            }
                 /* copy back into the instance structure. */
             soundfile_copy(&x->x_sf, &sf);
 #ifdef DEBUG_SOUNDFILE_THREADS
@@ -2308,6 +2315,16 @@ static void readsf_open(t_readsf *x, t_symbol *s, int argc, t_atom *argv)
     endian = atom_getsymbolarg(5, argc, argv);
     if (!*filesym->s_name)
         return; /* no filename */
+    if (headersize == 0) /* the header gives the format */
+        nchannels = bytespersample = 0;
+    nchannels = (nchannels >= 1 ? nchannels : 1);
+    bytespersample = (bytespersample > 2 ? bytespersample : 2);
+    if (nchannels * bytespersample * MAXVECSIZE > MAXBUFSIZE ||
+        !VALID_BYTESPERSAMPLE((int)bytespersample))
+    {
+        pd_error(x, "[readsf~] open: bad channel count or bytes per sample");
+        return;
+    }
 
     pthread_mutex_lock(&x->x_mutex);
     if (x->x_namelist)
@@ -2340,8 +2357,8 @@ static void readsf_open(t_readsf *x, t_symbol *s, int argc, t_atom *argv)
     x->x_onsetframes = (onsetframes > 0 ? onsetframes : 0);
     x->x_sf.sf_headersize = (headersize > 0 ? headersize :
         (headersize == 0 ? -1 : 0));
-    x->x_sf.sf_nchannels = (nchannels >= 1 ? nchannels : 1);
-    x->x_sf.sf_bytespersample = (bytespersample > 2 ? bytespersample : 2);
+    x->x_sf.sf_nchannels = nchannels;
+    x->x_sf.sf_bytespersample = bytespersample;
     x->x_sf.sf_bytesperframe = x->x_sf.sf_nchannels * x->x_sf.sf_bytespersample;
     if (type && x->x_sf.sf_headersize >= 0)
     {
