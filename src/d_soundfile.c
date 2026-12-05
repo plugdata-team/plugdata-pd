@@ -1900,11 +1900,11 @@ static void *readsf_child_main(void *zz)
 #endif
                 goto lost;
             }
-                /* copy back into the instance structure. */
-            soundfile_copy(&x->x_sf, &sf);
                 /* check if another request has been made; if so, field it */
             if (x->x_requestcode != REQUEST_BUSY)
                 goto lost;
+                /* copy back into the instance structure. */
+            soundfile_copy(&x->x_sf, &sf);
 #ifdef DEBUG_SOUNDFILE_THREADS
             fprintf(stderr, "readsf~: 6\n");
 #endif
