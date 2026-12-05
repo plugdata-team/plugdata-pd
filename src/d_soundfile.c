@@ -1848,6 +1848,7 @@ static void *readsf_child_main(void *zz)
         {
             ssize_t bytesread;
             size_t wantbytes;
+            t_namelist *namelist;
 
                 /* copy file stuff out of the data structure so we can
                 relinquish the mutex while we're in open_soundfile_via_path() */
@@ -1877,11 +1878,13 @@ static void *readsf_child_main(void *zz)
                 /* cache sf *after* closing as x->sf's type
                     may have changed in readsf_open() */
             soundfile_copy(&sf, &x->x_sf);
+            namelist = x->x_namelist, x->x_namelist = 0;
 
                 /* open the soundfile with the mutex unlocked */
             pthread_mutex_unlock(&x->x_mutex);
-            open_soundfile_via_namelist(dirname, filename, x->x_namelist,
+            open_soundfile_via_namelist(dirname, filename, namelist,
                 &sf, onsetframes);
+            namelist_free(namelist);
             pthread_mutex_lock(&x->x_mutex);
 
 #ifdef DEBUG_SOUNDFILE_THREADS
@@ -2430,6 +2433,7 @@ static void readsf_free(t_readsf *x)
     if (pthread_join(x->x_childthread, &threadrtn))
         pd_error(x, "[readsf~] free: join failed");
 
+    namelist_free(x->x_namelist);
     pthread_cond_destroy(&x->x_requestcondition);
     pthread_cond_destroy(&x->x_answercondition);
     pthread_mutex_destroy(&x->x_mutex);
