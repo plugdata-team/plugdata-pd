@@ -1327,9 +1327,9 @@ static void *bonk_new(t_symbol *s, int argc, t_atom *argv)
         }
     }
 
-    x->x_npoints = (npts >= MINPOINTS ? npts : DEFNPOINTS);
-    x->x_period = (period >= 1 ? period : npts/2);
-    x->x_nfilters = (nfilters >= 1 ? nfilters : DEFNFILTERS);
+    npts = (npts >= MINPOINTS ? npts : DEFNPOINTS);
+    period = (period >= 1 ? period : npts/2);
+    nfilters = (nfilters >= 1 ? nfilters : DEFNFILTERS);
     if (halftones < 0.01)
         halftones = DEFHALFTONES;
     else if (halftones > 12)
