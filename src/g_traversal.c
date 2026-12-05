@@ -576,7 +576,7 @@ static void ptrobj_nearest(t_ptrobj *x, t_floatarg xval, t_floatarg yval)
 
 static void ptrobj_delete(t_ptrobj *x)
 {
-    t_gobj *gobj, *old;
+    t_gobj *gobj, *old, *g;
     t_gpointer *gp = x->x_gpp;
     t_gstub *gs = gp->gp_stub;
     t_glist *glist;
@@ -619,7 +619,11 @@ static void ptrobj_delete(t_ptrobj *x)
     glist_delete(glist, old);
     plugdata_forward_message(0, glist, gensym("sync"), 0, NULL);
 
+        /* the struct's "delete" notification may have deleted gobj too */
+    for (g = glist->gl_list; g && g != gobj; g = g->g_next)
+        ;
     gp->gp_valid = glist->gl_valid;
+    ptrobj_setandoutput(x, (g && pd_class(&g->g_pd) == scalar_class) ? g : 0);
 }
 
 static void ptrobj_equal(t_ptrobj *x, t_gpointer *gp)
