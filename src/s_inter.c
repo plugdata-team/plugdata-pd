@@ -2368,7 +2368,8 @@ void plugdata_gui_message(const char* message, va_list args)
     }
     else if (hash == gui_message_hash_table[12]) { // editor_append
         unsigned long long ptr = va_arg(args, unsigned long long);
-        char const* text = va_arg(args, char const*);
+        char brace[2] = { 0, 0 }; // cyclone sends { and } with "%c"
+        char const* text = strstr(message, "%c") ? (brace[0] = (char)va_arg(args, int), brace) : va_arg(args, char const*);
         
         t_atom atoms[2];
         SETPOINTER(atoms, ptr);
