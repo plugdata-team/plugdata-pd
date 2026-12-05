@@ -1890,6 +1890,9 @@ static void *readsf_child_main(void *zz)
 #ifdef DEBUG_SOUNDFILE_THREADS
             fprintf(stderr, "readsf~: 5\n");
 #endif
+                /* check if another request has been made; if so, field it */
+            if (x->x_requestcode != REQUEST_BUSY)
+                goto lost;
             if (sf.sf_fd < 0)
             {
                 x->x_fileerror = errno;
@@ -1902,9 +1905,6 @@ static void *readsf_child_main(void *zz)
             }
                 /* copy back into the instance structure. */
             soundfile_copy(&x->x_sf, &sf);
-                /* check if another request has been made; if so, field it */
-            if (x->x_requestcode != REQUEST_BUSY)
-                goto lost;
 #ifdef DEBUG_SOUNDFILE_THREADS
             fprintf(stderr, "readsf~: 6\n");
 #endif
