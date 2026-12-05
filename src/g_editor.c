@@ -1359,6 +1359,9 @@ int canvas_undo_canvas_apply(t_canvas *x, void *z, int action)
         x->gl_xmargin = buf->gl_xmargin;
         x->gl_ymargin = buf->gl_ymargin;
         x->gl_goprect = buf->gl_goprect;
+            /* canvas_setgraph() won't see this change, so clear rtexts now */
+        if (x->gl_isgraph != buf->gl_isgraph)
+            glist_clearrtexts(x);
         x->gl_isgraph = buf->gl_isgraph;
         x->gl_hidetext = buf->gl_hidetext;
 
