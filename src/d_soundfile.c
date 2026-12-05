@@ -2607,7 +2607,7 @@ static void *writesf_child_main(void *zz)
                     writebytes = (x->x_fifohead < x->x_fifotail ?
                         fifosize : x->x_fifohead) - x->x_fifotail;
                     if (writebytes > READSIZE)
-                        writebytes = READSIZE;
+                        writebytes = READSIZE - READSIZE % sf.sf_bytesperframe;
                 }
                 else
                 {
