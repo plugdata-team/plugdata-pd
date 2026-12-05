@@ -532,7 +532,7 @@ static void soundfile_xferin_sample(const t_soundfile *sf, int nvecs,
     }
         /* zero out other outputs */
     for (i = sf->sf_nchannels; i < nvecs; i++)
-        for (j = nframes, fp = vecs[i]; j--;)
+        for (j = nframes, fp = vecs[i] + framesread; j--;)
             *fp++ = 0;
 }
 
@@ -1917,11 +1917,7 @@ static void *readsf_child_main(void *zz)
 #endif
             x->x_fifohead = 0;
                     /* set fifosize from bufsize.  fifosize must be a
-                    multiple of the number of bytes eaten for each DSP
-                    tick.  We pessimistically assume MAXVECSIZE samples
-                    per tick since that could change.  There could be a
-                    problem here if the vector size increases while a
-                    soundfile is being played...  */
+                    multiple of MAXVECSIZE frames, see readsf_perform() */
             x->x_fifosize = x->x_bufsize - (x->x_bufsize %
                 (sf.sf_bytesperframe * MAXVECSIZE));
                     /* arrange for the "request" condition to be signaled 16
@@ -1930,7 +1926,7 @@ static void *readsf_child_main(void *zz)
             fprintf(stderr, "readsf~: fifosize %d\n", x->x_fifosize);
 #endif
             x->x_sigcountdown = x->x_sigperiod = (x->x_fifosize /
-                (16 * sf.sf_bytesperframe * x->x_vecsize));
+                16 / sf.sf_bytesperframe / x->x_vecsize);
                 /* in a loop, wait for the fifo to get hungry and feed it */
 
             while (x->x_requestcode == REQUEST_BUSY)
@@ -2180,7 +2176,7 @@ static void readsf_tick(t_readsf *x)
 static t_int *readsf_perform(t_int *w)
 {
     t_readsf *x = (t_readsf *)(w[1]);
-    int vecsize = x->x_vecsize, nchans = x->x_nchannels, i;
+    int vecsize = x->x_vecsize, nchans = x->x_nchannels, done = 0, n, i;
     size_t j;
     t_sample *fp;
     if (x->x_state == STATE_STREAM)
@@ -2190,7 +2186,12 @@ static t_int *readsf_perform(t_int *w)
         pthread_mutex_lock(&x->x_mutex);
             /* copy with mutex locked! */
         soundfile_copy(&sf, &x->x_sf);
-        wantbytes = vecsize * sf.sf_bytesperframe;
+            /* chunks must not cross a multiple of MAXVECSIZE frames */
+    more:
+        n = MAXVECSIZE - (x->x_fifotail / sf.sf_bytesperframe) % MAXVECSIZE;
+        if (n > vecsize - done)
+            n = vecsize - done;
+        wantbytes = n * sf.sf_bytesperframe;
         while (!x->x_eof && x->x_fifohead >= x->x_fifotail &&
                 x->x_fifohead < x->x_fifotail + wantbytes-1)
         {
@@ -2202,7 +2203,7 @@ static t_int *readsf_perform(t_int *w)
                 /* resync local variables -- bug fix thanks to Shahrokh */
             vecsize = x->x_vecsize;
             soundfile_copy(&sf, &x->x_sf);
-            wantbytes = vecsize * sf.sf_bytesperframe;
+            wantbytes = n * sf.sf_bytesperframe;
 #ifdef DEBUG_SOUNDFILE_THREADS
             fprintf(stderr, "readsf~: ... done\n");
 #endif
@@ -2219,26 +2220,28 @@ static t_int *readsf_perform(t_int *w)
                        sf.sf_bytesperframe;
             if (xfersize)
             {
-                soundfile_xferin_sample(&sf, nchans, x->x_vec, 0,
+                soundfile_xferin_sample(&sf, nchans, x->x_vec, done,
                     (unsigned char *)(x->x_buf + x->x_fifotail), xfersize);
-                vecsize -= xfersize;
+                done += xfersize;
             }
             pthread_mutex_unlock(&x->x_mutex);
                 /* send bang and zero out the (rest of the) output */
             clock_delay(x->x_clock, 0);
             x->x_state = STATE_IDLE;
             for (i = 0; i < nchans; i++)
-                for (j = vecsize, fp = x->x_vec[i] + xfersize; j--;)
+                for (j = vecsize - done, fp = x->x_vec[i] + done; j--;)
                     *fp++ = 0;
             return w + 2;
         }
 
-        soundfile_xferin_sample(&sf, nchans, x->x_vec, 0,
-            (unsigned char *)(x->x_buf + x->x_fifotail), vecsize);
+        soundfile_xferin_sample(&sf, nchans, x->x_vec, done,
+            (unsigned char *)(x->x_buf + x->x_fifotail), n);
 
         x->x_fifotail += wantbytes;
         if (x->x_fifotail >= x->x_fifosize)
             x->x_fifotail = 0;
+        if ((done += n) < vecsize)
+            goto more;
         if ((--x->x_sigcountdown) <= 0)
         {
             sfread_cond_signal(&x->x_requestcondition);
@@ -2405,7 +2408,7 @@ static void readsf_dsp(t_readsf *x, t_signal **sp)
     int i, nchans = x->x_nchannels;
     pthread_mutex_lock(&x->x_mutex);
     x->x_vecsize = sp[0]->s_length;
-    x->x_sigperiod = x->x_fifosize / (x->x_sf.sf_bytesperframe * x->x_vecsize);
+    x->x_sigperiod = x->x_fifosize / x->x_sf.sf_bytesperframe / x->x_vecsize;
     if (x->x_multi) /* multichannel mode */
     {
         signal_setmultiout(&sp[0], nchans);
@@ -2787,14 +2790,17 @@ static t_int *writesf_perform(t_int *w)
     t_writesf *x = (t_writesf *)(w[1]);
     if (x->x_state == STATE_STREAM)
     {
-        size_t roominfifo;
-        size_t wantbytes;
-        int vecsize = x->x_vecsize;
+        int roominfifo, wantbytes, vecsize = x->x_vecsize, done = 0, n;
         t_soundfile sf = {0};
         pthread_mutex_lock(&x->x_mutex);
             /* copy with mutex locked! */
         soundfile_copy(&sf, &x->x_sf);
-        wantbytes = vecsize * sf.sf_bytesperframe;
+            /* chunks must not cross a multiple of MAXVECSIZE frames */
+    more:
+        n = MAXVECSIZE - (x->x_fifohead / sf.sf_bytesperframe) % MAXVECSIZE;
+        if (n > vecsize - done)
+            n = vecsize - done;
+        wantbytes = n * sf.sf_bytesperframe;
         roominfifo = x->x_fifotail - x->x_fifohead;
         if (roominfifo <= 0)
             roominfifo += x->x_fifosize;
@@ -2823,11 +2829,13 @@ static t_int *writesf_perform(t_int *w)
         }
 
         soundfile_xferout_sample(&sf, x->x_nchannels, x->x_vec,
-            (unsigned char *)(x->x_buf + x->x_fifohead), vecsize, 0, 1.);
+            (unsigned char *)(x->x_buf + x->x_fifohead), n, done, 1.);
 
         x->x_fifohead += wantbytes;
         if (x->x_fifohead >= x->x_fifosize)
             x->x_fifohead = 0;
+        if ((done += n) < vecsize)
+            goto more;
         if ((--x->x_sigcountdown) <= 0)
         {
 #ifdef DEBUG_SOUNDFILE_THREADS
@@ -2917,14 +2925,13 @@ static void writesf_open(t_writesf *x, t_symbol *s, int argc, t_atom *argv)
     x->x_fileerror = 0;
     x->x_state = STATE_STARTUP;
         /* set fifosize from bufsize.  fifosize must be a
-        multiple of the number of bytes eaten for each DSP
-        tick.  */
+        multiple of MAXVECSIZE frames, see writesf_perform() */
     x->x_fifosize = x->x_bufsize - (x->x_bufsize %
         (x->x_sf.sf_bytesperframe * MAXVECSIZE));
         /* arrange for the "request" condition to be signaled 16
             times per buffer */
     x->x_sigcountdown = x->x_sigperiod = (x->x_fifosize /
-            (16 * (x->x_sf.sf_bytesperframe * x->x_vecsize)));
+            16 / x->x_sf.sf_bytesperframe / x->x_vecsize);
     sfread_cond_signal(&x->x_requestcondition);
     pthread_mutex_unlock(&x->x_mutex);
 }
@@ -2936,7 +2943,7 @@ static void writesf_dsp(t_writesf *x, t_signal **sp)
     pthread_mutex_lock(&x->x_mutex);
     x->x_vecsize = sp[0]->s_n;
     x->x_sigperiod = (x->x_fifosize /
-        (16 * x->x_sf.sf_bytesperframe * x->x_vecsize));
+        16 / x->x_sf.sf_bytesperframe / x->x_vecsize);
         /* set and count channels */
     for (i = 0, nchans = 0; i < ninlets; i++)
     {
