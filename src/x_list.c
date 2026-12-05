@@ -570,7 +570,7 @@ static void list_store_set(t_list_store *x, t_symbol *s, int argc, t_atom *argv)
 {
     if (argc > 1)
     {
-        int n, max, onset = atom_getfloat(argv);
+        int i, n, max, onset = atom_getfloat(argv);
         if (onset < 0 || onset >= x->x_alist.l_n)
         {
             pd_error(x, "list_store_set: index %d out of range", onset);
@@ -579,6 +579,12 @@ static void list_store_set(t_list_store *x, t_symbol *s, int argc, t_atom *argv)
         argc--; argv++;
         max = x->x_alist.l_n - onset;
         n = (argc > max) ? max : argc;
+        for (i = onset; i < onset + n; i++)
+            if (x->x_alist.l_vec[i].l_a.a_type == A_POINTER)
+        {
+            gpointer_unset(&x->x_alist.l_vec[i].l_p);
+            x->x_alist.l_npointer--;
+        }
         alist_copyin(&x->x_alist, s, n, argv, onset);
     }
 }
