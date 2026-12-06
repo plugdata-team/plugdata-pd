@@ -142,6 +142,8 @@ EXTERN int canvas_undo_apply(t_canvas *x, void *z, int action);
 
 EXTERN void *canvas_undo_set_arrange(t_canvas *x,
     t_gobj *obj, int newindex);
+EXTERN void *canvas_undo_set_arrange_index(t_canvas *x,
+    t_gobj *obj, int newindex);
 EXTERN int canvas_undo_arrange(t_canvas *x, void *z, int action);
 
 /* --------- 8. canvas apply ----- */

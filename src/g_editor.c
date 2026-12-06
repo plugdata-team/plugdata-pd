@@ -1116,162 +1116,51 @@ void *canvas_undo_set_arrange(t_canvas *x, t_gobj *obj, int newindex)
     return (buf);
 }
 
-/* called by undo/redo arrange and done_canvas_popup. only done_canvas_popup
-   checks if it is a valid action and activates undo option */
-static void canvas_doarrange(t_canvas *x, t_float which, t_gobj *oldy,
-    t_gobj *oldy_prev, t_gobj *oldy_next)
+void *canvas_undo_set_arrange_index(t_canvas *x, t_gobj *obj, int newindex)
 {
-    t_gobj *y_begin = x->gl_list;
-    t_gobj *y_end = glist_nth(x, glist_getindex(x,0) - 1);
+    t_undo_arrange *buf = canvas_undo_set_arrange(x, obj, 0);
+    buf->u_newindex = newindex;
+    return (buf);
+}
 
-    switch((int)which)
-    {
-    case 3: /* to front */
-            /* put the object at the end of the cue */
-        y_end->g_next = oldy;
-        oldy->g_next = NULL;
-
-            /* now fix links in the hole made in the list due to moving of
-                the oldy (we know there is oldy_next as y_end != oldy in
-                canvas_done_popup)
-             */
-        if (oldy_prev) /* there is indeed more before the oldy position */
-            oldy_prev->g_next = oldy_next;
-        else x->gl_list = oldy_next;
-
-#if 0
-            /* and finally redraw */
-        pdgui_vmess("gui_raise", "or", x, "selected");
-#endif
-        break;
-
-    case 4: /* to back */
-        x->gl_list = oldy; /* put it to the beginning of the cue */
-        oldy->g_next = y_begin; /* make it point to the old beginning */
-
-            /* now fix links in the hole made in the list due to moving of
-              the oldy * (we know there is oldy_prev as y_begin != oldy in
-              canvas_done_popup)
-             */
-        if (oldy_prev)
-        {
-            if (oldy_next) /* there is indeed more after oldy position */
-                oldy_prev->g_next = oldy_next;
-            else oldy_prev->g_next = NULL; /* oldy was the last in the cue */
-        }
-
-#if 0
-            /* and finally redraw */
-        pdgui_vmess("gui_lower", "or", x, "selected");
-#endif
-        break;
-    default:
-        bug("canvas_arrange");
-        return;
-    }
-    canvas_dirty(x, 1);
+static void glist_moveto(t_glist *x, t_gobj *y, int index)
+{
+    t_gobj **p;
+    for (p = &x->gl_list; *p != y; p = &(*p)->g_next)
+        ;
+    *p = y->g_next;
+    for (p = &x->gl_list; index-- > 0 && *p; p = &(*p)->g_next)
+        ;
+    y->g_next = *p;
+    *p = y;
 }
 
 int canvas_undo_arrange(t_canvas *x, void *z, int action)
 {
     t_undo_arrange *buf = z;
-    t_gobj *y=NULL, *prev=NULL, *next=NULL;
+    t_gobj *y;
 
     if (!x->gl_edit)
         canvas_editmode(x, 1);
 
     switch(action)
     {
-
     case UNDO_UNDO:
         if(buf->u_newindex == buf->u_previndex) return 1;
-            /* this is our object */
         y = glist_nth(x, buf->u_newindex);
-
-            /* select object */
         glist_noselect(x);
         glist_select(x, y);
-
-        if (buf->u_newindex)
-        {
-                /* if it is the last object */
-
-                /* first previous object should point to nothing */
-            prev = glist_nth(x, buf->u_newindex - 1);
-            prev->g_next = NULL;
-
-                /* now we reuse vars for the following:
-                   old index should be right before the object previndex
-                   is pointing to as the object was moved to the end */
-
-                /* old position is not first */
-            if (buf->u_previndex)
-            {
-                prev = glist_nth(x, buf->u_previndex - 1);
-                next = prev->g_next;
-
-                    /* now readjust pointers */
-                prev->g_next = y;
-                y->g_next = next;
-            }
-                /* old position is first */
-            else {
-                prev = NULL;
-                next = x->gl_list;
-
-                    /* now readjust pointers */
-                y->g_next = next;
-                x->gl_list = y;
-            }
-        }
-        else {
-                /* if it is the first object */
-
-                /* old index should be right after the object previndex
-                   is pointing to as the object was moved to the end */
-            prev = glist_nth(x, buf->u_previndex);
-
-                /* next may be NULL and that is ok */
-            next = prev->g_next;
-
-                /* first glist pointer needs to point to the second object */
-            x->gl_list = y->g_next;
-
-                /* now readjust pointers */
-            prev->g_next = y;
-            y->g_next = next;
-        }
-            /* and finally redraw canvas */
+        glist_moveto(x, y, buf->u_previndex);
         if (x->gl_havewindow)
             canvas_redraw(x);
         break;
     case UNDO_REDO:
-    {
-        t_gobj *oldy_prev=NULL, *oldy_next=NULL;
-        int arrangeaction;
-
         if(buf->u_newindex == buf->u_previndex) return 1;
-            /* find our object */
         y = glist_nth(x, buf->u_previndex);
-
-            /* select object */
         glist_noselect(x);
         glist_select(x, y);
-
-        if (!buf->u_newindex) arrangeaction = 4;
-        else arrangeaction = 3;
-
-
-            /* if there is an object before ours (i.e., our index is > 0) */
-        if (glist_getindex(x,y))
-            oldy_prev = glist_nth(x, buf->u_previndex - 1);
-
-            /* if there is an object after ours */
-        if (y->g_next)
-            oldy_next = y->g_next;
-
-        canvas_doarrange(x, arrangeaction, y, oldy_prev, oldy_next);
-    }
+        glist_moveto(x, y, buf->u_newindex);
+        canvas_dirty(x, 1);
         break;
     case UNDO_FREE:
         t_freebytes(buf, sizeof(*buf));
