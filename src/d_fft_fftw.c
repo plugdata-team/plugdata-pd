@@ -8,6 +8,7 @@
 
 #include "m_pd.h"
 #include "m_imp.h"
+#include <stdlib.h>
 #include <string.h>
 #include <fftw3.h>
 #if PDTHREADS && defined(PDINSTANCE)
@@ -255,6 +256,39 @@ void fftw_instance_setup(void)
         rfftw_doplan(1 << i, 0, 1);
     }
     sys_unlock();
+}
+
+    /* The host owns persistence. Wisdom is process-wide, but each Pd
+       instance still needs its own plans and buffers. */
+const char *fftw_instance_version(void)
+{
+    return fftwf_version;
+}
+
+char *fftw_instance_setup_with_wisdom(const char *wisdom)
+{
+    int imported = 0;
+    char *result = NULL;
+    if (wisdom && *wisdom)
+    {
+        planner_lock();
+        imported = fftwf_import_wisdom_from_string(wisdom);
+        planner_unlock();
+    }
+    fftw_instance_setup();
+    if (!imported)
+    {
+        planner_lock();
+        result = fftwf_export_wisdom_to_string();
+        planner_unlock();
+    }
+    return result;
+}
+
+    /* Free in the same module that allocated the string (pd.dll). */
+void fftw_instance_free_wisdom(char *wisdom)
+{
+    free(wisdom);
 }
 
 static int mayer_refcount = 0;
