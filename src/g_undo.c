@@ -242,6 +242,7 @@ static int canvas_undo_doit(t_canvas *x, t_undo_action *udo, int action, const c
     case UNDO_RECREATE:     return canvas_undo_recreate(x, udo->data, action);     //recreate
     case UNDO_FONT:         return canvas_undo_font(x, udo->data, action);         //font
     case UNDO_OBJECT_STATE: return canvas_undo_objectstate(x, udo->data, action);  //font
+    case UNDO_CONNECTION_PATH: return canvas_undo_connection_path(x, udo->data, action); //connection path
             /* undo sequences are handled in canvas_undo_undo resp canvas_undo_redo */
     case UNDO_SEQUENCE_START: return 1;                                            //start undo sequence
     case UNDO_SEQUENCE_END: return 1;                                              //end undo sequence

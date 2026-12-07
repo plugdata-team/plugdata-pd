@@ -510,6 +510,52 @@ static void canvas_disconnect_with_undo(t_canvas *x,
         index1, outno, index2, inno, connection_path));
 }
 
+/* plugdata: change a connection's path in place, keeping its place in the outlet's list */
+typedef struct _undo_connection_path
+{
+    t_undo_connect u_connect;
+    t_symbol *u_oldpath;
+} t_undo_connection_path;
+
+void *canvas_undo_set_connection_path(t_canvas *x,
+    int index1, int outno, int index2, int inno, t_symbol *oldpath, t_symbol *newpath)
+{
+    t_undo_connection_path *buf = (t_undo_connection_path *)getbytes(sizeof(*buf));
+    buf->u_connect.u_index1 = index1;
+    buf->u_connect.u_outletno = outno;
+    buf->u_connect.u_index2 = index2;
+    buf->u_connect.u_inletno = inno;
+    buf->u_connect.u_path = newpath;
+    buf->u_oldpath = oldpath;
+    return (buf);
+}
+
+int canvas_undo_connection_path(t_canvas *x, void *z, int action)
+{
+    t_undo_connection_path *buf = z;
+    t_linetraverser t;
+    t_outconnect *oc;
+    if (action == UNDO_FREE)
+    {
+        t_freebytes(buf, sizeof(*buf));
+        return 1;
+    }
+    linetraverser_start(&t, x);
+    while ((oc = linetraverser_next_nosize(&t)))
+    {
+        if (t.tr_outno == buf->u_connect.u_outletno &&
+            t.tr_inno == buf->u_connect.u_inletno &&
+            canvas_getindex(x, &t.tr_ob->ob_g) == buf->u_connect.u_index1 &&
+            canvas_getindex(x, &t.tr_ob2->ob_g) == buf->u_connect.u_index2)
+        {
+            outconnect_set_path_data(oc, action == UNDO_UNDO ?
+                buf->u_oldpath : buf->u_connect.u_path);
+            break;
+        }
+    }
+    return 1;
+}
+
 /* ---------- ... 3. cut, clear, and typing into objects: -------- */
 
 #define UCUT_CUT 1          /* operation was a cut */

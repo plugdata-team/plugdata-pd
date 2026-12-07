@@ -40,6 +40,7 @@ Types of undo data:
 12 - meta: start undo sequence (undo sequences are undone/redone atomically)
 13 - meta: end undo sequence
 14 - internal object state
+15 - connection path (plugdata)
 */
 
 #include "m_pd.h"
@@ -61,6 +62,7 @@ typedef enum
     UNDO_SEQUENCE_START, /* 12 start an atomic sequence of undo actions*/
     UNDO_SEQUENCE_END,   /* 13 end an atomic sequence of undo actions */
     UNDO_OBJECT_STATE,  /* 14: internal object state: t_atom-list to send to the object */
+    UNDO_CONNECTION_PATH, /* 15: plugdata connection path, changed in place */
 
     UNDO_LAST
 } t_undo_type;
@@ -114,6 +116,9 @@ EXTERN int canvas_undo_connect(t_canvas *x, void *z, int action);
 EXTERN void *canvas_undo_set_disconnect(t_canvas *x,
                                         int index1, int outno, int index2, int inno, t_symbol* connection_path);
 EXTERN int canvas_undo_disconnect(t_canvas *x, void *z, int action);
+EXTERN void *canvas_undo_set_connection_path(t_canvas *x,
+    int index1, int outno, int index2, int inno, t_symbol *oldpath, t_symbol *newpath);
+EXTERN int canvas_undo_connection_path(t_canvas *x, void *z, int action);
 
 /* --------- 3. cut -------------- */
 
