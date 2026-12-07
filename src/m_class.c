@@ -526,6 +526,20 @@ int is_gem_object(const char* sym)
 
 void make_gem_classes_global()
 {
+        /* Gem's abstractions are only on the saved search path when Gem is enabled in settings */
+    static char gemdir[MAXPDSTRING];
+    if (!*gemdir)
+    {
+        char *nameptr;
+        int fd = canvas_open(0, "Gem/gemwin", ".pd", gemdir, &nameptr, MAXPDSTRING, 0);
+        if (fd < 0) *gemdir = 0;
+        else sys_close(fd);
+    }
+    if (*gemdir)
+        STUFF->st_searchpath = namelist_append(STUFF->st_searchpath, gemdir, 0);
+    if (gem_is_global)
+        return;
+
     for(int i = 0; i < gem_classlist_size; i++)
     {
         struct _gem_class* c = gem_classlist + i;

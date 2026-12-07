@@ -488,16 +488,16 @@ void make_gem_classes_global();
 
 int do_load_lib(t_canvas *canvas, const char *classname)
 {
-    int dspstate = canvas_suspend_dsp();
-    struct _loadlib_data data;
-    data.canvas = canvas;
-    data.ok = 0;
-    
     if(!strcmp(classname, "Gem"))
     {
         make_gem_classes_global();
         return (1);
     }
+
+    int dspstate = canvas_suspend_dsp();
+    struct _loadlib_data data;
+    data.canvas = canvas;
+    data.ok = 0;
 
     if (sys_onloadlist(classname))
     {
