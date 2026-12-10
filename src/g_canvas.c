@@ -1006,8 +1006,11 @@ void glist_menu_open(t_glist *x)
 
 int glist_isvisible(t_glist *x)
 {
-    /* change for plugdata: consider every canvas visible if it has gl_havewindow set*/
-    return ((!x->gl_loading) && glist_getcanvas(x)->gl_havewindow);
+    /* change for plugdata: consider every canvas visible if it has gl_havewindow set, once its patch has loaded */
+    for (t_glist *c = x; c; c = c->gl_owner)
+        if (c->gl_loading)
+            return 0;
+    return glist_getcanvas(x)->gl_havewindow;
 }
 
 int glist_istoplevel(t_glist *x)
