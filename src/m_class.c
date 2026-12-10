@@ -584,7 +584,9 @@ t_class *class_donew(t_symbol *s, t_newmethod newmethod, t_method freemethod,
     {
         // don't add gem objects into global namespace
         t_symbol *class_loadsym = peek_loadsym();
-        if(class_prefixsymbol != gensym("Gem")) {
+        // don't let an object loaded as e.g. [else/circle] take over a bare name that global Gem owns
+        int shadows_gem = class_loadsym && class_loadsym != s && is_gem_object(s->s_name);
+        if(class_prefixsymbol != gensym("Gem") && !shadows_gem) {
             /* add a "new" method by the name specified by the object */
             class_addmethod(pd_objectmaker, (t_method)newmethod, s,
                             vec[0], vec[1], vec[2], vec[3], vec[4], vec[5]);
