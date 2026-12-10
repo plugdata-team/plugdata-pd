@@ -437,6 +437,10 @@ void pdgui_vmess(const char* message, const char* format, ...)
     va_list args;
     va_start(args, format);
 
+    // pdgui_vmess(0, "r...", "cmd", ...) is equivalent to pdgui_vmess("cmd", "...", ...)
+    if (!message && format && format[0] == 'r')
+        message = va_arg(args, const char*);
+
     plugdata_gui_message(message, args);
 
     // Clean up both va_lists
