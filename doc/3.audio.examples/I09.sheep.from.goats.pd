@@ -323,8 +323,6 @@
 #X msg 448 114 2000;
 #X obj 448 139 s \$0-ms;
 #X obj 450 527 declare -stdpath ./;
-#X obj 454 442 loadbang;
-#X msg 454 468 \; squelch-set 10;
 #X connect 1 0 3 0;
 #X connect 1 0 11 0;
 #X connect 1 1 2 0;
@@ -361,7 +359,6 @@
 #X connect 32 0 29 0;
 #X connect 34 0 33 0;
 #X connect 35 0 36 0;
-#X connect 38 0 39 0;
 #X restore 274 551 pd insample;
 #X obj 296 499 bng 19 250 50 0 empty empty empty 0 -10 0 12 #dfdfdf #000000 #000000;
 #X msg 270 420 ../sound/bell.aiff;
