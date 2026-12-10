@@ -7,6 +7,9 @@
 /* ---------- clone - maintain copies of a patch ----------------- */
 
 #include "m_private_utils.h"
+
+int plugdata_debugging_enabled();
+
 #define LIST_NGETBYTE 100 /* bigger that this we use alloc, not alloca */
 
 t_class *clone_class;
@@ -516,10 +519,8 @@ static void clone_dsp(t_clone *x, t_signal **sp)
                 {
                     if (!--tempio[i]->s_refcount)
                         signal_makereusable(tempio[i]);
-                    // FIXME: this warning pops up because plugdata manipulates the signal refcount when debug mode is enabled
-                    // I think it might be harmless, but not sure
-                    //else
-                    //    bug("clone 1: %d", tempio[i]->s_refcount);
+                    else if (!plugdata_debugging_enabled()) /* plugdata's connection debugging holds an extra reference */
+                        bug("clone 1: %d", tempio[i]->s_refcount);
                 }
             }
             for (i = 0; i < nout; i++)
@@ -587,7 +588,7 @@ static void clone_dsp(t_clone *x, t_signal **sp)
                 {
                     if (!--tempio[i]->s_refcount)
                         signal_makereusable(tempio[i]);
-                    else
+                    else if (!plugdata_debugging_enabled())
                         bug("clone 2: %d", tempio[i]->s_refcount);
                 }
             }
