@@ -22,6 +22,7 @@
 #endif
 #include <string.h>
 #include "m_pd.h"
+#include "m_imp.h"
 #include "s_stuff.h"
 #include <stdio.h>
 #include <sys/stat.h>
@@ -548,9 +549,12 @@ int do_load_lib(t_canvas *canvas, const char *classname)
 int sys_load_lib(t_canvas *canvas, const char *classname)
 {
     int result = 0;
+        /* loading classes changes the method tables of all instances */
+    pd_globallock_upgrade();
     push_loadsym(gensym(classname));
     result = do_load_lib(canvas, classname);
     pop_loadsym();
+    pd_globallock_downgrade();
     return result;
 }
 

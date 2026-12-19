@@ -553,6 +553,16 @@ void make_gem_classes_global()
 
 extern void text_save(t_gobj *z, t_binbuf *b);
 
+    /* a class can outlive the instance that loaded it, so its symbols come from the main instance */
+static t_symbol *class_keepsym(t_symbol *s)
+{
+#ifdef PDINSTANCE
+    return (s ? dogensym(s->s_name, 0, &pd_maininstance) : s);
+#else
+    return (s);
+#endif
+}
+
 t_class *class_donew(t_symbol *s, t_newmethod newmethod, t_method freemethod,
     size_t size, int flags, t_atomtype type1, va_list ap)
 {
@@ -633,7 +643,7 @@ t_class *class_donew(t_symbol *s, t_newmethod newmethod, t_method freemethod,
         }
     }
     c = (t_class *)t_getbytes(sizeof(*c));
-    c->c_name = c->c_helpname = s;
+    c->c_name = c->c_helpname = class_keepsym(s);
     c->c_size = size;
     c->c_nmethod = 0;
     c->c_freemethod = (t_method)freemethod;
@@ -655,7 +665,7 @@ t_class *class_donew(t_symbol *s, t_newmethod newmethod, t_method freemethod,
     c->c_nopromoteleft = (flags & CLASS_NOPROMOTELEFT) != 0;
     c->c_drawcommand = 0;
     c->c_floatsignalin = 0;
-    c->c_externdir = class_extern_dir;
+    c->c_externdir = class_keepsym(class_extern_dir);
     c->c_savefn = (typeflag == CLASS_PATCHABLE ? text_save : class_nosavefn);
     c->c_classfreefn = 0;
 #ifdef PDINSTANCE
@@ -1026,7 +1036,7 @@ void class_sethelpsymbol(t_class *c, t_symbol *s)
 {
     if(!c)
         return;
-    c->c_helpname = s;
+    c->c_helpname = class_keepsym(s);
 }
 
 const t_parentwidgetbehavior *pd_getparentwidget(t_pd *x)
