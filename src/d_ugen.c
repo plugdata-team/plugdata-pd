@@ -47,9 +47,23 @@ struct _instanceugen
     int u_phase;
     int u_loud;
     struct _dspcontext *u_context;
+        /* plugdata: set by ugen_setprofiler() */
+    void *u_profiler;
+    void (*u_profiler_add)(void *x, t_object *ob, int onset, int end);
+    void (*u_profiler_tick)(void *x, t_int *chain);
 };
 
 #define THIS (pd_this->pd_ugen)
+
+    /* plugdata: "add" gets the part of the DSP chain that each object added,
+    "tick" runs the whole chain in place of dsp_tick() if it isn't 0 */
+void ugen_setprofiler(void *x, void (*add)(void *, t_object *, int, int),
+    void (*tick)(void *, t_int *))
+{
+    THIS->u_profiler = x;
+    THIS->u_profiler_add = add;
+    THIS->u_profiler_tick = tick;
+}
 
 void d_ugen_newpdinstance(void)
 {
@@ -437,6 +451,9 @@ void dsp_tick(void)
     if (THIS->u_dspchain)
     {
         t_int *ip;
+        if (THIS->u_profiler_tick)
+            THIS->u_profiler_tick(THIS->u_profiler, THIS->u_dspchain);
+        else
         for (ip = THIS->u_dspchain; ip; ) ip = (*(t_perfroutine)(*ip))(ip);
         THIS->u_phase++;
     }
@@ -1010,7 +1027,10 @@ static void ugen_doit(t_dspcontext *dc, t_ugenbox *u)
         /* now call the DSP scheduling routine for the ugen.  This
         routine must fill in "borrowed" signal outputs in case it's either
         a subcanvas or a signal inlet. */
+    i = THIS->u_dspchainsize - 1;
     mess1(&u->u_obj->ob_pd, gensym("dsp"), insig);
+    if (THIS->u_profiler_add)
+        THIS->u_profiler_add(THIS->u_profiler, u->u_obj, i, THIS->u_dspchainsize - 1);
 
     for (sig = outsig, uout = u->u_out, i = u->u_nout; i--; sig++, uout++)
     {
