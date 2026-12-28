@@ -339,6 +339,7 @@ struct _outconnect
     t_symbol* oc_path_data;
     t_signal* oc_signal;
     void* oc_signal_reference;
+    int oc_nchans;
 };
 
 struct _outlet
@@ -1156,4 +1157,14 @@ t_signal* outconnect_get_signal(t_outconnect* oc)
     }
     
     return NULL;
+}
+
+void outconnect_set_nchans(t_outconnect* oc, int nchans)
+{
+    oc->oc_nchans = nchans;
+}
+
+int outconnect_get_nchans(t_outconnect* oc)
+{
+    return oc->oc_nchans;
 }

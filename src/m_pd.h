@@ -805,6 +805,8 @@ EXTERN void mayer_realifft(int n, t_sample *real);
 EXTERN t_signal* outconnect_get_signal(t_outconnect* oc);
 EXTERN void outconnect_set_signal(t_outconnect* oc, t_signal* signal);
 EXTERN void outconnect_unset_signal(t_outconnect* oc);
+EXTERN void outconnect_set_nchans(t_outconnect* oc, int nchans);
+EXTERN int outconnect_get_nchans(t_outconnect* oc);
 
 EXTERN int canvas_suspend_dsp(void);
 EXTERN void canvas_resume_dsp(int oldstate);

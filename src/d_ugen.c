@@ -1064,9 +1064,10 @@ static void ugen_doit(t_dspcontext *dc, t_ugenbox *u)
         {
             /* modification for plugdata:
                store the signal on the outconnect so that we can read it from the GUI
-               this is used for for connection debugging and mc channel detection 
+               this is used for connection debugging, the channel count for mc detection is always stored
                it will also increment the refcount to ensure the signal doesn't get reused until we're done with it
              */
+            outconnect_set_nchans(oc->oc_origin, s1->s_nchans);
             if(plugdata_debugging_enabled()) {
                 outconnect_set_signal(oc->oc_origin, s1);
             }
