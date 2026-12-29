@@ -58,7 +58,7 @@ extern char sys_devicename[];
 
 EXTERN int sys_nearestfontsize(int fontsize);
 
-extern int sys_defaultfont;
+EXTERN_VAR int sys_defaultfont;
 EXTERN_VAR t_symbol *sys_libdir;    /* library directory for auxiliary files */
 
 /* s_loader.c */
